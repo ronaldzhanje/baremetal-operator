@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"testing"
@@ -392,6 +393,30 @@ func (m *IronicMock) BIOSSettings(nodeUUID string) *IronicMock {
 		Settings: settings,
 	}
 
+	m.ResponseJSON(m.buildURL(v1node+nodeUUID+"/bios", http.MethodGet), resp)
+	m.AddDefaultResponseJSON(v1node+nodeUUID, "", http.StatusOK, nodes.Node{
+		UUID: nodeUUID,
+	})
+	return m
+}
+
+// BIOSDetailSettingsMaxBound configures the server with a detailed BIOS setting whose upper bound is
+// the largest signed 64-bit integer, as some BMCs report for unbounded integers.
+func (m *IronicMock) BIOSDetailSettingsMaxBound(nodeUUID string) *IronicMock {
+	lowerBound := 0
+	upperBound := math.MaxInt64
+	resp := struct {
+		Settings []nodes.BIOSSetting `json:"bios"`
+	}{
+		Settings: []nodes.BIOSSetting{{
+			Name:            "CoreDisableMask",
+			Value:           "0",
+			AttributeType:   "Integer",
+			AllowableValues: []string{},
+			LowerBound:      &lowerBound,
+			UpperBound:      &upperBound,
+		}},
+	}
 	m.ResponseJSON(m.buildURL(v1node+nodeUUID+"/bios", http.MethodGet), resp)
 	m.AddDefaultResponseJSON(v1node+nodeUUID, "", http.StatusOK, nodes.Node{
 		UUID: nodeUUID,

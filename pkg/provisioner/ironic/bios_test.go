@@ -1,6 +1,7 @@
 package ironic
 
 import (
+	"math"
 	"testing"
 
 	metal3api "github.com/metal3-io/baremetal-operator/apis/metal3.io/v1alpha1"
@@ -122,4 +123,23 @@ func TestGetFirmwareSettings(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGetFirmwareSettingsMaxInt64UpperBound(t *testing.T) {
+	nodeUUID := "158c5d59-9ace-9631-ed51-d842a45f1c52"
+	ironic := testserver.NewIronic(t).BIOSDetailSettingsMaxBound(nodeUUID)
+	ironic.Start()
+	defer ironic.Stop()
+
+	host := makeHost()
+	host.Name = "node-1"
+	host.Status.Provisioning.ID = nodeUUID
+	prov, err := newProvisionerWithSettings(host, bmc.Credentials{}, nullEventPublisher, ironic.Endpoint(), clients.AuthConfig{Type: clients.NoAuth})
+	require.NoError(t, err)
+
+	settingsMap, schemaMap, err := prov.GetFirmwareSettings(t.Context(), true)
+	require.NoError(t, err)
+	assert.Equal(t, metal3api.SettingsMap{"CoreDisableMask": "0"}, settingsMap)
+	require.NotNil(t, schemaMap["CoreDisableMask"].UpperBound)
+	assert.Equal(t, math.MaxInt64, *schemaMap["CoreDisableMask"].UpperBound)
 }
